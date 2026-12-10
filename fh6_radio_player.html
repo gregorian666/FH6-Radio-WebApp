@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FH6 Radio" />
+  <title>FH6 Radio Car Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #151923;
+      --card-active: #1e2536;
+      --accent: #ff2a85;
+      --accent-2: #00d2ff;
+      --text: #f3f5f8;
+      --muted: #8b95a5;
+      --border: #252c3d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
+    }
+
+    .station-card.active {
+      background-color: var(--card-active);
+      border-color: var(--accent);
+      box-shadow: 0 0 22px rgba(255, 42, 133, 0.22);
+    }
+
+    .status-pill.dj {
+      background-color: rgba(255, 42, 133, 0.2);
+      color: var(--accent);
+      border-color: rgba(255, 42, 133, 0.45);
+    }
+
+    .progress-fill {
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.2s linear;
+    }
+
+    input[type="range"].car-range {
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body class="selection:bg-pink-500 selection:text-white">
+  <div class="w-full max-w-2xl mx-auto flex flex-col flex-1 gap-4">
+
+    <!-- Komunikat statusowy / ostrzeżenia zamiast alert() -->
+    <div id="bannerBox" class="hidden rounded-2xl px-4 py-3 text-sm font-medium border transition-all"></div>
+
+    <!-- Nagłówek aplikacji -->
+    <header class="flex items-center justify-between gap-3 pt-1">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#ff2a85] to-[#00d2ff] bg-clip-text text-transparent">
+          FH6 RADIO PLAYER
+        </h1>
+        <p class="text-xs text-[#8b95a5]">Odtwarzacz samochodowy • iPhone Safari / Bluetooth</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="fileCountBadge" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#151923] border border-[#252c3d] text-[#8b95a5]">
+          Brak plików
+        </span>
+      </div>
+    </header>
+
+    <!-- Panel wczytywania folderów oraz opcjonalnego RadioInfo_*.xml -->
+    <section id="loaderBox" class="rounded-3xl bg-[#151923] border border-dashed border-[#2c364d] p-5 text-center">
+      <div class="text-base font-bold text-white mb-1">Wczytaj folder ze stacjami</div>
+      <p class="text-xs sm:text-sm text-[#8b95a5] mb-4 leading-relaxed">
+        Wybierz folder główny zawierający opcjonalny plik <span class="text-slate-200 font-semibold">RadioInfo_*.xml</span> oraz foldery stacji w układzie
+        <span class="text-slate-200 font-semibold">&lt;Stacja&gt;/&lt;track|dj|stinger&gt;/&lt;pliki_audio&gt;</span>.
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <label class="flex-1 cursor-pointer rounded-2xl bg-gradient-to-r from-[#ff2a85] to-[#d91b6b] hover:opacity-95 active:scale-[0.99] transition px-4 py-3.5 text-sm sm:text-base font-bold text-white shadow-lg shadow-pink-950/40">
+          Wybierz folder główny
+          <input type="file" id="dirInput" webkitdirectory directory multiple class="hidden" />
+        </label>
+
+        <label class="flex-1 cursor-pointer rounded-2xl bg-[#1e2536] hover:bg-[#263046] border border-[#2c364d] active:scale-[0.99] transition px-4 py-3.5 text-sm font-semibold text-slate-100">
+          Zaznacz pliki (iOS Safari)
+          <input type="file" id="filesInput" multiple class="hidden" />
+        </label>
+      </div>
+    </section>
+
+    <!-- Lista wczytanych stacji radiowych -->
+    <section id="stationsSection" class="flex flex-col gap-2.5">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-[#8b95a5]">Stacje radiowe</span>
+        <span id="activePresetHint" class="text-xs text-[#00d2ff] font-medium">Profil: GitHub FHRadio</span>
+      </div>
+      <div id="stationsGrid" class="grid grid-cols-1 gap-2.5">
+        <div class="rounded-2xl bg-[#151923]/70 border border-[#252c3d] p-4 text-center text-xs sm:text-sm text-[#8b95a5]">
+          Po wczytaniu folderów pojawią się tutaj kafelki stacji z liczbą utworów, wejść DJ-a i dżingli.
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel ustawień odtwarzania: GitHub FHRadio lub Własne ustawienia -->
+    <section class="rounded-3xl bg-[#151923] border border-[#252c3d] p-4 sm:p-5 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">Tryb i ustawienia miksu</h2>
+          <p class="text-xs text-[#8b95a5]">Wybierz styl jak w repozytorium GitHub FHRadio albo własne parametry</p>
+        </div>
+        <button type="button" id="resetSettingsBtn"
+                class="px-3.5 py-2 rounded-xl bg-[#1e2536] hover:bg-[#283249] border border-[#2c364d] active:scale-95 transition text-xs font-semibold text-slate-200">
+          Przywróć domyślne
+        </button>
+      </div>
+
+      <!-- Przełącznik trybu głównego -->
+      <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#0b0d12] border border-[#252c3d]">
+        <button type="button" id="modeGithubBtn"
+                class="py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-[#ff2a85] text-white shadow">
+          GitHub FHRadio
+        </button>
+        <button type="button" id="modeCustomBtn"
+                class="py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition text-[#8b95a5] hover:text-white">
+          Własne ustawienia
+        </button>
+      </div>
+
+      <!-- Opis aktywnego trybu GitHub FHRadio -->
+      <div id="githubPresetInfo" class="rounded-2xl bg-[#0b0d12]/80 border border-[#252c3d] p-3.5 text-xs text-slate-300 leading-relaxed space-y-1">
+        <div class="font-bold text-[#00d2ff]">Profil GitHub FHRadio (domyślny)</div>
+        <p>Odtwarza w pętli wzorzec <span class="font-semibold text-white">T → S → T → D</span> (Utwór, Dżingiel, Utwór, DJ), dopasowuje kwestie DJ-a po nazwie utworu lub metadanych XML, płynnie ścisza muzykę pod głos oraz automatycznie pomija brakujące katalogi <span class="text-slate-200">dj</span> / <span class="text-slate-200">stinger</span>.</p>
+      </div>
+
+      <!-- Szczegółowy panel Własnych ustawień -->
+      <div id="customSettingsPanel" class="hidden flex-col gap-4 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Kolejność odtwarzania utworów -->
+          <div class="flex flex-col gap-1.5">
+            <label for="orderSelect" class="text-xs font-semibold text-slate-200">Kolejność utworów</label>
+            <select id="orderSelect"
+                    class="w-full rounded-xl bg-[#0b0d12] border border-[#252c3d] px-3 py-3 text-sm text-white focus:outline-none focus:border-[#00d2ff]">
+              <option value="shuffle">Losowo (bez szybkich powtórek)</option>
+              <option value="sequential">Po kolei (alfabetycznie / według folderu)</option>
+            </select>
+          </div>
+
+          <!-- Gotowy wzorzec pętli T / S / D -->
+          <div class="flex flex-col gap-1.5">
+            <label for="patternPresetSelect" class="text-xs font-semibold text-slate-200">Gotowy wzorzec pętli (T/S/D)</label>
+            <select id="patternPresetSelect"
+                    class="w-full rounded-xl bg-[#0b0d12] border border-[#252c3d] px-3 py-3 text-sm text-white focus:outline-none focus:border-[#00d2ff]">
+              <option value="T,S,T,D">Zbalansowany (T, S, T, D)</option>
+              <option value="T,T,S,T,T,D">Więcej muzyki (T, T, S, T, T, D)</option>
+              <option value="T,D,T,S">Częsty DJ (T, D, T, S)</option>
+              <option value="T,T,T,D">Rzadki DJ + dżingiel przy zmianie stacji</option>
+              <option value="custom">Własne tokeny (poniżej)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Własne tokeny wzorca -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="customPatternInput" class="text-xs font-semibold text-slate-200">
+              Własne tokeny wzorca (<span class="text-[#00d2ff]">T</span> = utwór, <span class="text-[#ff2a85]">S</span> = dżingiel, <span class="text-amber-300">D</span> = DJ)
+            </label>
+            <span id="patternPreview" class="text-xs font-mono font-bold text-[#00d2ff]">T → S → T → D</span>
+          </div>
+          <input type="text" id="customPatternInput" placeholder="np. T, T, D, T, S"
+                 class="w-full rounded-xl bg-[#0b0d12] border border-[#252c3d] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-[#ff2a85]" />
+        </div>
+
+        <!-- Suwaki prawdopodobieństwa DJ, Dżingla, Cooldownu oraz Duckingu -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <!-- Szansa na DJ (0-100%) -->
+          <div class="rounded-2xl bg-[#0b0d12]/70 border border-[#252c3d] p-3.5 flex flex-col gap-2">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-200">Prawdopodobieństwo DJ</span>
+              <span id="djProbValue" class="text-[#ff2a85] font-bold">75%</span>
+            </div>
+            <input type="range" id="djProbRange" min="0" max="100" step="5" value="75" class="car-range w-full h-2 cursor-pointer" />
+          </div>
+
+          <!-- Szansa na Stinger (0-100%) -->
+          <div class="rounded-2xl bg-[#0b0d12]/70 border border-[#252c3d] p-3.5 flex flex-col gap-2">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-200">Prawdopodobieństwo Dżingla (S)</span>
+              <span id="stingerProbValue" class="text-[#00d2ff] font-bold">65%</span>
+            </div>
+            <input type="range" id="stingerProbRange" min="0" max="100" step="5" value="65" class="car-range w-full h-2 cursor-pointer" />
+          </div>
+
+          <!-- Minimalna liczba utworów między wejściami głosowymi (cooldown) -->
+          <div class="rounded-2xl bg-[#0b0d12]/70 border border-[#252c3d] p-3.5 flex flex-col gap-2">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-200">Przerwa między DJ/Dżinglem</span>
+              <span id="cooldownValue" class="text-amber-300 font-bold">1 utwór</span>
+            </div>
+            <input type="range" id="cooldownRange" min="0" max="6" step="1" value="1" class="car-range w-full h-2 cursor-pointer" />
+          </div>
+
+          <!-- Poziom głośności muzyki podczas wejścia DJ/Stinger (0-80%) -->
+          <div class="rounded-2xl bg-[#0b0d12]/70 border border-[#252c3d] p-3.5 flex flex-col gap-2">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-200">Głośność muzyki pod głosem</span>
+              <span id="duckingValue" class="text-emerald-300 font-bold">22%</span>
+            </div>
+            <input type="range" id="duckingRange" min="0" max="80" step="2" value="22" class="car-range w-full h-2 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Główny panel odtwarzacza samochodowego -->
+    <section id="playerCard" class="hidden rounded-3xl bg-[#151923] border border-[#252c3d] p-5 sm:p-6 flex-col gap-4 mt-auto shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <span id="statusPill" class="status-pill inline-block text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-lg border border-cyan-400/30">
+          GOTOWY
+        </span>
+        <span id="patternStepBadge" class="text-xs font-mono text-[#8b95a5]">Krok wzorca: —</span>
+      </div>
+
+      <div>
+        <div id="trackTitle" class="text-xl sm:text-2xl font-extrabold text-white leading-snug break-words">
+          Wybierz stację powyżej
+        </div>
+        <div id="subInfo" class="text-xs sm:text-sm text-[#8b95a5] mt-1">
+          —
+        </div>
+      </div>
+
+      <!-- Pasek postępu bieżącego utworu -->
+      <div class="w-full h-2 rounded-full bg-[#222938] overflow-hidden">
+        <div id="progressFill" class="progress-fill h-full w-0 rounded-full"></div>
+      </div>
+
+      <!-- Duże przyciski sterowania do auta -->
+      <div class="grid grid-cols-3 gap-3 pt-1">
+        <button type="button" id="djNowBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#1e2536] hover:bg-[#273147] border border-[#2c364d] active:scale-95 transition text-xs sm:text-sm font-bold text-white px-2">
+          DJ / Dżingiel
+        </button>
+
+        <button type="button" id="playPauseBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#ff2a85] hover:bg-[#ff4092] active:scale-95 transition text-base sm:text-lg font-extrabold text-white shadow-lg shadow-pink-950/50">
+          START
+        </button>
+
+        <button type="button" id="nextBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#1e2536] hover:bg-[#273147] border border-[#2c364d] active:scale-95 transition text-xs sm:text-sm font-bold text-white px-2">
+          Następny ⏭
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /**
+     * FH6 Radio Car Player
+     * Obsługuje foldery <Stacja>/<track|dj|stinger>/<pliki_audio>, opcjonalny RadioInfo_*.xml,
+     * profil "GitHub FHRadio" oraz tryb "Własne ustawienia" zapisywany w localStorage.
+     */
+
+    const STORAGE_KEY = "fh6_radio_player_settings_v1";
+    const AUDIO_EXT = /\.(wav|mp3|m4a|ogg|aac|flac)$/i;
+
+    const GITHUB_PRESET = {
+      presetMode: "github",
+      order: "shuffle",
+      patternPreset: "T,S,T,D",
+      customPattern: "T, S, T, D",
+      djProbability: 85,
+      stingerProbability: 75,
+      cooldownTracks: 1,
+      duckingPercent: 22
+    };
+
+    const DEFAULT_CUSTOM_SETTINGS = {
+      presetMode: "custom",
+      order: "shuffle",
+      patternPreset: "T,S,T,D",
+      customPattern: "T, S, T, D",
+      djProbability: 70,
+      stingerProbability: 50,
+      cooldownTracks: 1,
+      duckingPercent: 22
+    };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...GITHUB_PRESET };
+        const parsed = JSON.parse(raw);
+        return {
+          ...GITHUB_PRESET,
+          ...parsed,
+          djProbability: clampNum(parsed.djProbability, 0, 100, GITHUB_PRESET.djProbability),
+          stingerProbability: clampNum(parsed.stingerProbability, 0, 100, GITHUB_PRESET.stingerProbability),
+          cooldownTracks: clampNum(parsed.cooldownTracks, 0, 6, GITHUB_PRESET.cooldownTracks),
+          duckingPercent: clampNum(parsed.duckingPercent, 0, 80, GITHUB_PRESET.duckingPercent)
+        };
+      } catch (err) {
+        console.warn("Nie udało się wczytać ustawień z localStorage:", err);
+        return { ...GITHUB_PRESET };
+      }
+    }
+
+    function saveSettingsToStorage(cfg) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      } catch (err) {
+        console.warn("Nie udało się zapisać ustawień w localStorage:", err);
+      }
+    }
+
+    function clampNum(val, min, max, fallback) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    const state = {
+      settings: loadSettings(),
+      stations: {},       // { [stationName]: { name, tracks: [], djs: [], stingers: [], history: [], seqIndex: 0 } }
+      xmlMap: {},         // metadane opcjonalnego pliku RadioInfo_*.xml
+      currentStation: null,
+      currentTrack: null,
+      isPlaying: false,
+      patternStep: 0,
+      tracksSinceVoice: 99,
+      isVoicePlaying: false
+    };
+
+    // Dwa niezależne kanały audio: muzyka w tle + głos DJ-a / dżingiel
+    const musicAudio = new Audio();
+    const voiceAudio = new Audio();
+    musicAudio.preload = "auto";
+    voiceAudio.preload = "auto";
+
+    // Elementy interfejsu
+    const bannerBox = document.getElementById("bannerBox");
+    const dirInput = document.getElementById("dirInput");
+    const filesInput = document.getElementById("filesInput");
+    const stationsGrid = document.getElementById("stationsGrid");
+    const playerCard = document.getElementById("playerCard");
+    const fileCountBadge = document.getElementById("fileCountBadge");
+    const activePresetHint = document.getElementById("activePresetHint");
+    const statusPill = document.getElementById("statusPill");
+    const patternStepBadge = document.getElementById("patternStepBadge");
+    const trackTitle = document.getElementById("trackTitle");
+    const subInfo = document.getElementById("subInfo");
+    const progressFill = document.getElementById("progressFill");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const djNowBtn = document.getElementById("djNowBtn");
+
+    // Kontrolki ustawień
+    const modeGithubBtn = document.getElementById("modeGithubBtn");
+    const modeCustomBtn = document.getElementById("modeCustomBtn");
+    const githubPresetInfo = document.getElementById("githubPresetInfo");
+    const customSettingsPanel = document.getElementById("customSettingsPanel");
+    const orderSelect = document.getElementById("orderSelect");
+    const patternPresetSelect = document.getElementById("patternPresetSelect");
+    const customPatternInput = document.getElementById("customPatternInput");
+    const patternPreview = document.getElementById("patternPreview");
+    const djProbRange = document.getElementById("djProbRange");
+    const djProbValue = document.getElementById("djProbValue");
+    const stingerProbRange = document.getElementById("stingerProbRange");
+    const stingerProbValue = document.getElementById("stingerProbValue");
+    const cooldownRange = document.getElementById("cooldownRange");
+    const cooldownValue = document.getElementById("cooldownValue");
+    const duckingRange = document.getElementById("duckingRange");
+    const duckingValue = document.getElementById("duckingValue");
+    const resetSettingsBtn = document.getElementById("resetSettingsBtn");
+
+    function showBanner(message, type = "info") {
+      bannerBox.className = "rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium border block";
+      if (type === "warn") {
+        bannerBox.classList.add("bg-amber-950/80", "border-amber-500/40", "text-amber-200");
+      } else if (type === "success") {
+        bannerBox.classList.add("bg-emerald-950/80", "border-emerald-500/40", "text-emerald-200");
+      } else {
+        bannerBox.classList.add("bg-cyan-950/70", "border-cyan-500/30", "text-cyan-100");
+      }
+      bannerBox.textContent = message;
+    }
+
+    function hideBanner() {
+      bannerBox.className = "hidden";
+      bannerBox.textContent = "";
+    }
+
+    function parseTokens(rawText) {
+      if (!rawText || typeof rawText !== "string") return [];
+      return rawText
+        .toUpperCase()
+        .split(/[^TSD]+/)
+        .filter(tok => tok === "T" || tok === "S" || tok === "D");
+    }
+
+    function getActivePatternTokens() {
+      const cfg = getEffectiveConfig();
+      let tokens = [];
+      if (cfg.patternPreset === "custom") {
+        tokens = parseTokens(cfg.customPattern);
+      } else {
+        tokens = parseTokens(cfg.patternPreset);
+      }
+      return tokens.length > 0 ? tokens : ["T", "S", "T", "D"];
+    }
+
+    function getEffectiveConfig() {
+      if (state.settings.presetMode === "github") {
+        return { ...GITHUB_PRESET };
+      }
+      return state.settings;
+    }
+
+    function formatCooldownLabel(n) {
+      if (n === 0) return "0 utworów (bez przerwy)";
+      if (n === 1) return "1 utwór";
+      if (n >= 2 && n <= 4) return `${n} utwory`;
+      return `${n} utworów`;
+    }
+
+    function syncSettingsUi() {
+      const isGithub = state.settings.presetMode === "github";
+
+      if (isGithub) {
+        modeGithubBtn.className = "py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-[#ff2a85] text-white shadow";
+        modeCustomBtn.className = "py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition text-[#8b95a5] hover:text-white";
+        githubPresetInfo.classList.remove("hidden");
+        customSettingsPanel.classList.add("hidden");
+        customSettingsPanel.classList.remove("flex");
+        activePresetHint.textContent = "Profil: GitHub FHRadio (T→S→T→D)";
+      } else {
+        modeCustomBtn.className = "py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-[#00d2ff] text-slate-950 shadow";
+        modeGithubBtn.className = "py-3 px-3 rounded-xl text-xs sm:text-sm font-bold transition text-[#8b95a5] hover:text-white";
+        githubPresetInfo.classList.add("hidden");
+        customSettingsPanel.classList.remove("hidden");
+        customSettingsPanel.classList.add("flex");
+        activePresetHint.textContent = "Profil: Własne ustawienia";
+      }
+
+      orderSelect.value = state.settings.order;
+      patternPresetSelect.value = state.settings.patternPreset;
+      customPatternInput.value = state.settings.customPattern;
+
+      djProbRange.value = state.settings.djProbability;
+      djProbValue.textContent = `${state.settings.djProbability}%`;
+
+      stingerProbRange.value = state.settings.stingerProbability;
+      stingerProbValue.textContent = `${state.settings.stingerProbability}%`;
+
+      cooldownRange.value = state.settings.cooldownTracks;
+      cooldownValue.textContent = formatCooldownLabel(state.settings.cooldownTracks);
+
+      duckingRange.value = state.settings.duckingPercent;
+      duckingValue.textContent = `${state.settings.duckingPercent}%`;
+
+      const tokens = getActivePatternTokens();
+      patternPreview.textContent = tokens.join(" → ");
+      updatePatternBadge();
+    }
+
+    function updatePatternBadge() {
+      const tokens = getActivePatternTokens();
+      const idx = state.patternStep % tokens.length;
+      const currentToken = tokens[idx] || "T";
+      const labelMap = { T: "T (Utwór)", S: "S (Dżingiel)", D: "D (DJ)" };
+      patternStepBadge.textContent = `Następny krok: ${labelMap[currentToken] || currentToken} [${idx + 1}/${tokens.length}]`;
+    }
+
+    function commitSettings(mutatorFn, resetStep = false) {
+      mutatorFn(state.settings);
+      if (resetStep) {
+        state.patternStep = 0;
+      }
+      saveSettingsToStorage(state.settings);
+      syncSettingsUi();
+    }
+
+    // Nasłuchiwanie zmian w ustawieniach
+    modeGithubBtn.addEventListener("click", () => {
+      commitSettings(cfg => { cfg.presetMode = "github"; }, true);
+    });
+
+    modeCustomBtn.addEventListener("click", () => {
+      commitSettings(cfg => {
+        if (cfg.presetMode !== "custom") {
+          // Przenieś wartości startowe jeśli wcześniej był profil GitHub
+          cfg.presetMode = "custom";
+        }
+      }, true);
+    });
+
+    orderSelect.addEventListener("change", e => {
+      commitSettings(cfg => { cfg.order = e.target.value; }, false);
+    });
+
+    patternPresetSelect.addEventListener("change", e => {
+      const val = e.target.value;
+      commitSettings(cfg => {
+        cfg.patternPreset = val;
+        if (val !== "custom") {
+          cfg.customPattern = val.split(",").join(", ");
+        }
+      }, true);
+    });
+
+    customPatternInput.addEventListener("input", e => {
+      const raw = e.target.value;
+      const validTokens = parseTokens(raw);
+      commitSettings(cfg => {
+        cfg.customPattern = raw;
+        if (validTokens.length > 0) {
+          cfg.patternPreset = "custom";
+        }
+      }, true);
+    });
+
+    djProbRange.addEventListener("input", e => {
+      const val = clampNum(e.target.value, 0, 100, 75);
+      commitSettings(cfg => { cfg.djProbability = val; }, false);
+    });
+
+    stingerProbRange.addEventListener("input", e => {
+      const val = clampNum(e.target.value, 0, 100, 65);
+      commitSettings(cfg => { cfg.stingerProbability = val; }, false);
+    });
+
+    cooldownRange.addEventListener("input", e => {
+      const val = clampNum(e.target.value, 0, 6, 1);
+      commitSettings(cfg => { cfg.cooldownTracks = val; }, false);
+    });
+
+    duckingRange.addEventListener("input", e => {
+      const val = clampNum(e.target.value, 0, 80, 22);
+      commitSettings(cfg => { cfg.duckingPercent = val; }, false);
+      if (state.isVoicePlaying) {
+        musicAudio.volume = val / 100;
+      }
+    });
+
+    resetSettingsBtn.addEventListener("click", () => {
+      state.settings = { ...DEFAULT_CUSTOM_SETTINGS, presetMode: "github" };
+      state.patternStep = 0;
+      state.tracksSinceVoice = 99;
+      saveSettingsToStorage(state.settings);
+      syncSettingsUi();
+      showBanner("Przywrócono domyślne ustawienia profilu GitHub FHRadio.", "info");
+    });
+
+    // Obsługa wyboru folderów i plików
+    dirInput.addEventListener("change", e => handleFiles(Array.from(e.target.files || [])));
+    filesInput.addEventListener("change", e => handleFiles(Array.from(e.target.files || [])));
+
+    playPauseBtn.addEventListener("click", togglePlay);
+    nextBtn.addEventListener("click", () => playNextInStation(true));
+    djNowBtn.addEventListener("click", triggerManualVoiceOver);
+
+    function cleanDisplayName(filename) {
+      return filename
+        .replace(AUDIO_EXT, "")
+        .replace(/^\d+[\s._-]+/, "")
+        .replace(/_/g, " ")
+        .trim();
+    }
+
+    function normalizeKey(str) {
+      return (str || "").toLowerCase().replace(AUDIO_EXT, "").replace(/[^a-z0-9]/g, "");
+    }
+
+    async function handleFiles(files) {
+      if (!files.length) return;
+      hideBanner();
+
+      // Zwolnij poprzednie URL-e obiektów jeśli istniały
+      Object.values(state.stations).forEach(st => {
+        [...st.tracks, ...st.djs, ...st.stingers].forEach(item => {
+          if (item.url) URL.revokeObjectURL(item.url);
+        });
+      });
+
+      state.stations = {};
+      state.xmlMap = {};
+      state.currentStation = null;
+      state.currentTrack = null;
+      state.patternStep = 0;
+      state.tracksSinceVoice = 99;
+
+      // 1. Opcjonalny plik RadioInfo_*.xml
+      const xmlFile = files.find(f => /\.xml$/i.test(f.name));
+      if (xmlFile) {
+        try {
+          const text = await xmlFile.text();
+          parseRadioXml(text);
+        } catch (err) {
+          console.warn("Błąd parsowania XML:", err);
+          showBanner("Plik XML został wykryty, ale nie udało się go odczytać. Używam struktury folderów.", "warn");
+        }
+      }
+
+      // 2. Klasyfikacja plików po ścieżce <Stacja>/<track|dj|stinger>/<plik>
+      let audioCount = 0;
+      for (const file of files) {
+        if (!AUDIO_EXT.test(file.name)) continue;
+        audioCount++;
+
+        const relPath = (file.webkitRelativePath || file.name).replace(/\\/g, "/");
+        const parts = relPath.split("/").filter(Boolean);
+
+        let stationName = "Stacja";
+        let role = "track";
+
+        const roleIdx = parts.findIndex(p => /^(tracks?|djs?|stingers?)$/i.test(p));
+        if (roleIdx !== -1) {
+          const folderRole = parts[roleIdx].toLowerCase();
+          if (folderRole.startsWith("dj")) role = "dj";
+          else if (folderRole.startsWith("stinger")) role = "stinger";
+          else role = "track";
+
+          if (roleIdx >= 1) {
+            stationName = parts[roleIdx - 1];
+          }
+        } else if (parts.length >= 2) {
+          stationName = parts[parts.length - 2];
+        }
+
+        if (!state.stations[stationName]) {
+          state.stations[stationName] = {
+            name: stationName,
+            tracks: [],
+            djs: [],
+            stingers: [],
+            history: [],
+            seqIndex: 0
+          };
+        }
+
+        const item = {
+          file,
+          rawName: file.name,
+          name: cleanDisplayName(file.name),
+          norm: normalizeKey(file.name),
+          url: null
+        };
+
+        if (role === "dj") state.stations[stationName].djs.push(item);
+        else if (role === "stinger") state.stations[stationName].stingers.push(item);
+        else state.stations[stationName].tracks.push(item);
+      }
+
+      // Sortowanie alfabetyczne dla stabilnego trybu "Po kolei"
+      Object.values(state.stations).forEach(st => {
+        st.tracks.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+        st.djs.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+        st.stingers.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+      });
+
+      fileCountBadge.textContent = `${audioCount} plików audio`;
+      renderStations();
+
+      if (audioCount > 0) {
+        showBanner(`Wczytano ${audioCount} plików audio w ${Object.keys(state.stations).length} stacjach.`, "success");
+      } else {
+        showBanner("Nie znaleziono obsługiwanych plików audio w wybranym folderze.", "warn");
+      }
+    }
+
+    function parseRadioXml(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, "text/xml");
+      if (doc.querySelector("parsererror")) return;
+
+      const nodes = doc.querySelectorAll("Track, Song, Entry");
+      nodes.forEach(node => {
+        const title = node.getAttribute("Title") || node.getAttribute("Name") || "";
+        const artist = node.getAttribute("Artist") || "";
+        const intro = node.getAttribute("Intro") || node.getAttribute("DJIntro") || "";
+        if (title) {
+          state.xmlMap[normalizeKey(title)] = { title, artist, intro };
+        }
+      });
+    }
+
+    function renderStations() {
+      stationsGrid.innerHTML = "";
+      const names = Object.keys(state.stations);
+      if (!names.length) {
+        stationsGrid.innerHTML = `<div class="rounded-2xl bg-[#151923] border border-[#252c3d] p-4 text-center text-xs sm:text-sm text-[#8b95a5]">Brak stacji z plikami audio.</div>`;
+        playerCard.classList.add("hidden");
+        playerCard.classList.remove("flex");
+        return;
+      }
+
+      names.forEach(name => {
+        const st = state.stations[name];
+        const card = document.createElement("button");
+        card.type = "button";
+        const isActive = state.currentStation === name;
+        card.className = "station-card w-full text-left rounded-2xl bg-[#151923] hover:bg-[#1b2130] border-2 border-[#252c3d] p-4 flex items-center justify-between gap-3 transition active:scale-[0.99]" + (isActive ? " active" : "");
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-base sm:text-lg font-bold text-white truncate">${escapeHtml(name)}</div>
+            <div class="text-xs text-[#8b95a5] mt-1">
+              Utwory: <span class="text-slate-200 font-semibold">${st.tracks.length}</span> •
+              DJ: <span class="text-slate-200 font-semibold">${st.djs.length}</span> •
+              Dżingle: <span class="text-slate-200 font-semibold">${st.stingers.length}</span>
+            </div>
+          </div>
+          <div class="text-xl shrink-0" aria-hidden="true">📻</div>
+        `;
+        card.addEventListener("click", () => selectStation(name));
+        stationsGrid.appendChild(card);
+      });
+
+      playerCard.classList.remove("hidden");
+      playerCard.classList.add("flex");
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getObjectUrl(item) {
+      if (!item.url) {
+        item.url = URL.createObjectURL(item.file);
+      }
+      return item.url;
+    }
+
+    function selectStation(name) {
+      state.currentStation = name;
+      state.patternStep = 0;
+      state.tracksSinceVoice = 99;
+      renderStations();
+      updatePatternBadge();
+
+      const st = state.stations[name];
+      if (!st || !st.tracks.length) {
+        showBanner(`Stacja "${name}" nie zawiera plików w folderze track.`, "warn");
+        return;
+      }
+
+      const cfg = getEffectiveConfig();
+      const shouldIntroStinger = st.stingers.length > 0 && (cfg.presetMode === "github" || cfg.stingerProbability > 0);
+
+      if (shouldIntroStinger) {
+        const stinger = pickRandom(st.stingers);
+        playVoiceThenTrack(stinger, `DŻINGIEL STACJI: ${stinger.name}`, () => playNextInStation(false));
+      } else {
+        playNextInStation(true);
+      }
+    }
+
+    function pickRandom(arr, excludeList = []) {
+      if (!arr || !arr.length) return null;
+      const pool = arr.filter(x => !excludeList.includes(x.name));
+      const source = pool.length ? pool : arr;
+      return source[Math.floor(Math.random() * source.length)];
+    }
+
+    function pickNextTrackForStation(station, cfg) {
+      const list = station.tracks;
+      if (cfg.order === "sequential") {
+        const track = list[station.seqIndex % list.length];
+        station.seqIndex = (station.seqIndex + 1) % list.length;
+        return track;
+      }
+      const recent = station.history.slice(-Math.min(5, Math.floor(list.length / 2)));
+      const track = pickRandom(list, recent);
+      station.history.push(track.name);
+      return track;
+    }
+
+    function findMatchingDjForTrack(station, track) {
+      if (!station.djs.length) return null;
+
+      // Sprawdzenie opcjonalnego wpisu w RadioInfo_*.xml
+      const xmlEntry = state.xmlMap[track.norm];
+      if (xmlEntry && xmlEntry.intro) {
+        const introKey = normalizeKey(xmlEntry.intro);
+        const exactXmlDj = station.djs.find(d => d.norm.includes(introKey) || introKey.includes(d.norm));
+        if (exactXmlDj) return exactXmlDj;
+      }
+
+      // Dopasowanie po słowach kluczowych nazwy utworu
+      const trackWords = track.name.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
+      const matched = station.djs.filter(dj => {
+        const djLower = dj.name.toLowerCase();
+        return trackWords.some(w => djLower.includes(w));
+      });
+
+      if (matched.length > 0 && Math.random() < 0.85) {
+        return pickRandom(matched);
+      }
+
+      return pickRandom(station.djs);
+    }
+
+    function resolveStepType(station, cfg) {
+      const tokens = getActivePatternTokens();
+      const rawStep = tokens[state.patternStep % tokens.length];
+      state.patternStep = (state.patternStep + 1) % tokens.length;
+      updatePatternBadge();
+
+      // Fallback gdy brakuje plików DJ lub Dżingla w wybranej stacji
+      if (rawStep === "D" && station.djs.length === 0) {
+        return station.stingers.length > 0 ? "S" : "T";
+      }
+      if (rawStep === "S" && station.stingers.length === 0) {
+        return station.djs.length > 0 ? "D" : "T";
+      }
+
+      // Weryfikacja cooldownu oraz prawdopodobieństwa (w trybie Własne ustawienia oraz GitHub)
+      const cooldownReady = state.tracksSinceVoice >= cfg.cooldownTracks;
+      if (!cooldownReady && (rawStep === "D" || rawStep === "S")) {
+        return "T";
+      }
+
+      if (rawStep === "D") {
+        const roll = Math.random() * 100;
+        return roll <= cfg.djProbability ? "D" : "T";
+      }
+
+      if (rawStep === "S") {
+        const roll = Math.random() * 100;
+        return roll <= cfg.stingerProbability ? "S" : "T";
+      }
+
+      return "T";
+    }
+
+    function playNextInStation(allowVoice = true) {
+      const st = state.stations[state.currentStation];
+      if (!st || !st.tracks.length) return;
+
+      const cfg = getEffectiveConfig();
+      const nextTrack = pickNextTrackForStation(st, cfg);
+      state.currentTrack = nextTrack;
+
+      const stepType = allowVoice ? resolveStepType(st, cfg) : "T";
+
+      if (stepType === "D" && st.djs.length > 0) {
+        state.tracksSinceVoice = 0;
+        const djClip = findMatchingDjForTrack(st, nextTrack);
+        playTrackWithVoiceIntro(nextTrack, djClip, `DJ: ${djClip.name}`, cfg);
+      } else if (stepType === "S" && st.stingers.length > 0) {
+        state.tracksSinceVoice = 0;
+        const stinger = pickRandom(st.stingers);
+        playTrackWithVoiceIntro(nextTrack, stinger, `DŻINGIEL: ${stinger.name}`, cfg);
+      } else {
+        state.tracksSinceVoice++;
+        updatePatternBadge();
+        startMusicOnly(nextTrack);
+      }
+    }
+
+    function startMusicOnly(track) {
+      stopVoiceOnly();
+      musicAudio.src = getObjectUrl(track);
+      musicAudio.volume = 1.0;
+      musicAudio.play().then(() => {
+        state.isPlaying = true;
+        playPauseBtn.textContent = "PAUZA";
+        setStatus("NA ANTENIE", false);
+        trackTitle.textContent = track.name;
+        const xmlMeta = state.xmlMap[track.norm];
+        subInfo.textContent = xmlMeta && xmlMeta.artist
+          ? `${state.currentStation} • ${xmlMeta.artist}`
+          : `${state.currentStation} • Utwór muzyczny`;
+        updateMediaSession(track.name, state.currentStation);
+      }).catch(err => {
+        console.warn("Błąd odtwarzania muzyki:", err);
+      });
+    }
+
+    function playVoiceThenTrack(voiceItem, label, onDone) {
+      musicAudio.pause();
+      voiceAudio.src = getObjectUrl(voiceItem);
+      voiceAudio.volume = 1.0;
+      state.isVoicePlaying = true;
+      setStatus(label, true);
+      trackTitle.textContent = voiceItem.name;
+      subInfo.textContent = state.currentStation;
+
+      voiceAudio.onended = () => {
+        voiceAudio.onended = null;
+        state.isVoicePlaying = false;
+        if (onDone) onDone();
+      };
+
+      voiceAudio.play().then(() => {
+        state.isPlaying = true;
+        playPauseBtn.textContent = "PAUZA";
+      }).catch(() => {
+        state.isVoicePlaying = false;
+        if (onDone) onDone();
+      });
+    }
+
+    function playTrackWithVoiceIntro(track, voiceItem, label, cfg) {
+      const duckVol = clampNum(cfg.duckingPercent, 0, 80, 22) / 100;
+
+      musicAudio.src = getObjectUrl(track);
+      musicAudio.volume = duckVol;
+      voiceAudio.src = getObjectUrl(voiceItem);
+      voiceAudio.volume = 1.0;
+      state.isVoicePlaying = true;
+
+      setStatus(label, true);
+      trackTitle.textContent = track.name;
+      subInfo.textContent = `${state.currentStation} • Wchodzi z zapowiedzią`;
+      updateMediaSession(track.name, state.currentStation);
+
+      musicAudio.play().catch(err => console.warn("Błąd startu utworu:", err));
+      voiceAudio.play().then(() => {
+        state.isPlaying = true;
+        playPauseBtn.textContent = "PAUZA";
+      }).catch(() => {
+        state.isVoicePlaying = false;
+        fadeMusicVolume(1.0, 400);
+      });
+
+      voiceAudio.onended = () => {
+        voiceAudio.onended = null;
+        state.isVoicePlaying = false;
+        setStatus("NA ANTENIE", false);
+        subInfo.textContent = `${state.currentStation} • Utwór muzyczny`;
+        fadeMusicVolume(1.0, 750);
+      };
+    }
+
+    function triggerManualVoiceOver() {
+      const st = state.stations[state.currentStation];
+      if (!st) return;
+      const pool = [...st.djs, ...st.stingers];
+      if (!pool.length) {
+        showBanner("Ta stacja nie ma plików w folderach dj ani stinger.", "info");
+        return;
+      }
+
+      const cfg = getEffectiveConfig();
+      const duckVol = clampNum(cfg.duckingPercent, 0, 80, 22) / 100;
+      const clip = pickRandom(pool);
+
+      state.isVoicePlaying = true;
+      state.tracksSinceVoice = 0;
+      fadeMusicVolume(duckVol, 250);
+
+      voiceAudio.src = getObjectUrl(clip);
+      voiceAudio.volume = 1.0;
+      setStatus(`WEJŚCIE: ${clip.name}`, true);
+
+      voiceAudio.onended = () => {
+        voiceAudio.onended = null;
+        state.isVoicePlaying = false;
+        setStatus("NA ANTENIE", false);
+        fadeMusicVolume(1.0, 700);
+      };
+
+      voiceAudio.play().then(() => {
+        state.isPlaying = true;
+        playPauseBtn.textContent = "PAUZA";
+      }).catch(err => {
+        console.warn("Nie udało się odtworzyć wejścia głosowego:", err);
+        state.isVoicePlaying = false;
+        fadeMusicVolume(1.0, 400);
+      });
+    }
+
+    function stopVoiceOnly() {
+      voiceAudio.pause();
+      voiceAudio.currentTime = 0;
+      voiceAudio.onended = null;
+      state.isVoicePlaying = false;
+    }
+
+    function fadeMusicVolume(target, durationMs) {
+      const steps = 15;
+      const stepTime = Math.max(15, durationMs / steps);
+      const startVol = musicAudio.volume;
+      const diff = target - startVol;
+      let currentStep = 0;
+
+      const timer = setInterval(() => {
+        currentStep++;
+        musicAudio.volume = Math.max(0, Math.min(1, startVol + (diff * currentStep) / steps));
+        if (currentStep >= steps) clearInterval(timer);
+      }, stepTime);
+    }
+
+    function setStatus(text, isDj) {
+      statusPill.textContent = text;
+      statusPill.classList.toggle("dj", isDj);
+    }
+
+    function togglePlay() {
+      if (!state.currentStation) return;
+      if (state.isPlaying) {
+        musicAudio.pause();
+        voiceAudio.pause();
+        state.isPlaying = false;
+        playPauseBtn.textContent = "WZNÓW";
+        setStatus("WSTRZYMANO", false);
+      } else {
+        if (!state.currentTrack) {
+          playNextInStation(true);
+          return;
+        }
+        if (state.isVoicePlaying && voiceAudio.src && !voiceAudio.ended) {
+          voiceAudio.play().catch(() => {});
+        }
+        musicAudio.play().catch(() => {});
+        state.isPlaying = true;
+        playPauseBtn.textContent = "PAUZA";
+        setStatus(state.isVoicePlaying ? "WEJŚCIE ANTENOWE" : "NA ANTENIE", state.isVoicePlaying);
+      }
+    }
+
+    musicAudio.addEventListener("ended", () => playNextInStation(true));
+
+    musicAudio.addEventListener("timeupdate", () => {
+      if (musicAudio.duration && Number.isFinite(musicAudio.duration)) {
+        const pct = (musicAudio.currentTime / musicAudio.duration) * 100;
+        progressFill.style.width = `${pct}%`;
+      } else {
+        progressFill.style.width = "0%";
+      }
+    });
+
+    function updateMediaSession(title, station) {
+      if ("mediaSession" in navigator) {
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title,
+            artist: station,
+            album: "Forza Horizon 6 Radio"
+          });
+          navigator.mediaSession.setActionHandler("play", () => {
+            if (!state.isPlaying) togglePlay();
+          });
+          navigator.mediaSession.setActionHandler("pause", () => {
+            if (state.isPlaying) togglePlay();
+          });
+          navigator.mediaSession.setActionHandler("nexttrack", () => playNextInStation(true));
+        } catch (err) {
+          console.warn("MediaSession niedostępne w tym kontekście:", err);
+        }
+      }
+    }
+
+    // Inicjalizacja UI ustawień po starcie
+    syncSettingsUi();
+  </script>
+</body>
+</html>
