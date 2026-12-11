@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FH6 Radio" />
+  <title>FH6 Radio Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #07080b;
+      --bg-surface: #10131a;
+      --bg-elevated: #171b25;
+      --bg-hover: #1f2533;
+      --border-subtle: #252b3b;
+      --text-primary: #f5f7fb;
+      --text-muted: #8c96a8;
+      --accent-rose: #ff2e7e;
+      --accent-cyan: #00d4ff;
+      --accent-amber: #ffb830;
+      --accent-yellow: #ffd400;
+      --track-card-gray: rgba(44, 49, 58, 0.94);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      /* Odstęp u góry ok. 1 cm (~38px) + safe-area na iPhonie */
+      padding: calc(env(safe-area-inset-top, 0px) + 38px) 14px calc(env(safe-area-inset-bottom, 16px) + 84px);
+    }
+
+    .font-mono-tech {
+      font-family: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .retro-stage {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 46, 126, 0.14), transparent 58%),
+        radial-gradient(circle at 85% 100%, rgba(0, 212, 255, 0.10), transparent 52%),
+        var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Wyśrodkowane logo aktywnej stacji bez pisanej nazwy stacji */
+    .hero-logo-box {
+      width: 100%;
+      min-height: 118px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 8px;
+    }
+
+    .hero-logo-box img {
+      max-height: 116px;
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* Blok utworu wzorowany na FH6: pod logo, szare tło, wyrównany do lewej: nazwa na żółto, artysta na biało */
+    .fh6-song-box {
+      background-color: var(--track-card-gray);
+      border-left: 4px solid var(--accent-yellow);
+      border-radius: 8px;
+      padding: 11px 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fh6-song-title {
+      color: var(--accent-yellow);
+      font-size: 1.08rem;
+      font-weight: 800;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .fh6-song-artist {
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .station-carousel {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 6px;
+    }
+
+    .station-carousel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .station-tile {
+      scroll-snap-align: start;
+      flex: 0 0 64%;
+    }
+
+    @media (min-width: 640px) {
+      .station-tile {
+        flex: 0 0 36%;
+      }
+    }
+
+    .station-tile.is-active {
+      border-color: var(--accent-yellow);
+      background-color: var(--bg-elevated);
+      box-shadow: 0 10px 26px -8px rgba(255, 212, 0, 0.25);
+    }
+
+    .status-badge.is-dj {
+      background-color: rgba(255, 46, 126, 0.18);
+      color: #ff6aa3;
+      border-color: rgba(255, 46, 126, 0.45);
+    }
+
+    .progress-fill {
+      background: linear-gradient(90deg, var(--accent-rose), var(--accent-amber), var(--accent-cyan));
+      transition: width 0.2s linear;
+    }
+
+    input[type="range"].radio-slider {
+      accent-color: var(--accent-rose);
+    }
+  </style>
+</head>
+<body class="selection:bg-pink-500 selection:text-white">
+  <div class="w-full max-w-xl mx-auto flex flex-col gap-4">
+
+    <!-- Górny pasek aplikacji z menu trzech kropek (⋮) -->
+    <header class="flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#ff2e7e] shadow-[0_0_10px_#ff2e7e]"></span>
+          <h1 class="text-base sm:text-lg font-black tracking-wider uppercase text-white truncate">
+            FH6 RADIO
+          </h1>
+        </div>
+        <p id="headerSubtitle" class="text-[11px] sm:text-xs text-[#8c96a8] font-mono-tech truncate mt-0.5">
+          GITHUB FHRADIO &bull; BRAK PLIK&Oacute;W
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="fileSummaryBadge" class="hidden sm:inline-flex items-center text-[11px] font-mono-tech px-2.5 py-1 rounded-full bg-[#10131a] border border-[#252b3b] text-[#8c96a8]">
+          0 AUDIO
+        </span>
+
+        <button type="button" id="openMenuBtn" aria-label="Otwórz menu ustawień i plików"
+                class="w-11 h-11 rounded-2xl bg-[#10131a] hover:bg-[#1a202c] border border-[#252b3b] active:scale-95 transition flex items-center justify-center text-white shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="5" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="12" cy="19" r="2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Główny odtwarzacz -->
+    <main class="retro-stage rounded-3xl p-4 sm:p-6 flex flex-col gap-4 shadow-2xl">
+
+      <!-- Górna linia etykiety antenowej i kroku wzorca -->
+      <div class="flex items-center justify-between gap-2">
+        <span id="statusBadge" class="status-badge inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-cyan-500/15 text-[#00d4ff] border border-cyan-400/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+          <span id="statusText">GOTOWY</span>
+        </span>
+        <span id="patternStepInfo" class="text-[11px] font-mono-tech text-[#8c96a8]">
+          WZORZEC: T&rarr;S&rarr;T&rarr;D
+        </span>
+      </div>
+
+      <!-- Wyśrodkowane logo aktualnie odtwarzanej stacji (bez pisanej nazwy stacji) -->
+      <div class="hero-logo-box">
+        <img id="heroStationLogo" src="" alt="Logo stacji" class="hidden select-none" />
+        <div id="heroLogoFallback" class="px-4 py-2.5 rounded-2xl bg-[#171b25]/90 border border-[#252b3b] text-center">
+          <div id="heroFallbackTitle" class="text-sm sm:text-base font-black uppercase tracking-wider text-white">
+            Horizon Pulse
+          </div>
+        </div>
+      </div>
+
+      <!-- Blok utworu pod logo: szare tło, wyrównany do lewej, nazwa na żółto, artysta na biało -->
+      <div id="songInfoBox" class="fh6-song-box">
+        <div id="trackTitleDisplay" class="fh6-song-title">Wczytaj stacje z menu &#8942;</div>
+        <div id="trackArtistDisplay" class="fh6-song-artist">Otw&oacute;rz menu &#8942;, aby wskaza&cacute; foldery track, dj, stinger oraz titles.json</div>
+      </div>
+
+      <!-- Pasek postępu odtwarzania -->
+      <div class="flex flex-col gap-1.5">
+        <div class="w-full h-2 rounded-full bg-[#1d2230] overflow-hidden">
+          <div id="progressFill" class="progress-fill h-full w-0 rounded-full"></div>
+        </div>
+        <div class="flex justify-between text-[11px] font-mono-tech text-[#8c96a8]">
+          <span id="currentTimeLabel">00:00</span>
+          <span id="durationLabel">00:00</span>
+        </div>
+      </div>
+
+      <!-- Duże przyciski sterowania -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <button type="button" id="djTriggerBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#171b25] hover:bg-[#202634] border border-[#252b3b] active:scale-95 transition text-xs sm:text-sm font-bold text-white px-2">
+          DJ / D&#378;ingiel
+        </button>
+
+        <button type="button" id="playPauseBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#ff2e7e] hover:bg-[#ff478e] active:scale-95 transition text-sm sm:text-base font-black tracking-wide text-white shadow-lg shadow-pink-950/50">
+          START
+        </button>
+
+        <button type="button" id="nextTrackBtn"
+                class="h-14 sm:h-16 rounded-2xl bg-[#171b25] hover:bg-[#202634] border border-[#252b3b] active:scale-95 transition text-xs sm:text-sm font-bold text-white px-2">
+          Nast&#281;pny &gt;
+        </button>
+      </div>
+    </main>
+
+    <!-- Pasek stacji z logami nad nazwami umieszczony pod odtwarzaczem -->
+    <section class="flex flex-col gap-2.5">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#8c96a8]">
+          Stacje (przesu&#324; lewo / prawo)
+        </h2>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="scrollLeftBtn" aria-label="Przewiń stacje w lewo"
+                  class="w-8 h-8 rounded-xl bg-[#10131a] hover:bg-[#1a202c] border border-[#252b3b] active:scale-95 transition flex items-center justify-center text-xs font-bold text-slate-200">
+            &lsaquo;
+          </button>
+          <button type="button" id="scrollRightBtn" aria-label="Przewiń stacje w prawo"
+                  class="w-8 h-8 rounded-xl bg-[#10131a] hover:bg-[#1a202c] border border-[#252b3b] active:scale-95 transition flex items-center justify-center text-xs font-bold text-slate-200">
+            &rsaquo;
+          </button>
+        </div>
+      </div>
+
+      <div id="stationsCarousel" class="station-carousel"></div>
+    </section>
+  </div>
+
+  <!-- Powiadomienia na samym dole ekranu -->
+  <div id="toastBanner"
+       class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-28px)] max-w-xl rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium border shadow-2xl"></div>
+
+  <!-- Modal / szuflada menu trzech kropek (⋮) z ustawieniami, plikami i logotypami stacji -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="settingsSheet"
+         class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#10131a] border border-[#252b3b] p-5 flex flex-col gap-5 shadow-2xl">
+
+      <div class="flex items-center justify-between gap-3 border-b border-[#252b3b] pb-3.5">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-white">Menu &bull; Ustawienia i Pliki</h2>
+          <p class="text-xs text-[#8c96a8]">Biblioteka stacji, logotypy oraz tryb miksu</p>
+        </div>
+        <button type="button" id="closeMenuBtn" aria-label="Zamknij menu"
+                class="w-10 h-10 rounded-xl bg-[#171b25] hover:bg-[#222838] border border-[#252b3b] active:scale-95 transition flex items-center justify-center text-sm font-bold text-white">
+          &#10005;
+        </button>
+      </div>
+
+      <!-- 1. Wczytywanie folderów/plików, RadioInfo_*.xml oraz titles.json -->
+      <div class="flex flex-col gap-3 rounded-2xl bg-[#0b0d12] border border-[#252b3b] p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#00d4ff]">1. Pliki stacji, XML i titles.json</span>
+          <span id="titlesStatusBadge" class="text-[11px] font-mono-tech text-[#8c96a8]">titles.json: brak</span>
+        </div>
+
+        <p class="text-xs text-[#8c96a8] leading-relaxed">
+          Wybierz folder g&lstrok;&oacute;wny lub pliki ze stacji (<span class="text-slate-200 font-semibold">track</span>, <span class="text-slate-200 font-semibold">dj</span>, <span class="text-slate-200 font-semibold">stinger</span>), opcjonalny <span class="text-slate-200 font-semibold">RadioInfo_*.xml</span> oraz <span class="text-slate-200 font-semibold">titles.json</span>.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="cursor-pointer rounded-2xl bg-[#ff2e7e] hover:bg-[#ff458c] active:scale-[0.99] transition px-4 py-3 text-center text-xs sm:text-sm font-extrabold text-white">
+            Wybierz folder g&lstrok;&oacute;wny
+            <input type="file" id="folderPicker" webkitdirectory directory multiple class="hidden" />
+          </label>
+
+          <label class="cursor-pointer rounded-2xl bg-[#171b25] hover:bg-[#202634] border border-[#252b3b] active:scale-[0.99] transition px-4 py-3 text-center text-xs sm:text-sm font-bold text-slate-100">
+            Zaznacz pliki (iOS / JSON / XML)
+            <input type="file" id="multiFilePicker" multiple class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Tryb odtwarzania: GitHub FHRadio vs Własne ustawienia -->
+      <div class="flex flex-col gap-3.5 rounded-2xl bg-[#0b0d12] border border-[#252b3b] p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#ff2e7e]">2. Tryb miksu (GitHub / Własne)</span>
+          <button type="button" id="resetDefaultsBtn"
+                  class="px-3 py-1.5 rounded-xl bg-[#171b25] hover:bg-[#222838] border border-[#252b3b] active:scale-95 transition text-[11px] font-bold text-slate-200">
+            Przywr&oacute;&cacute; domy&sacute;lne
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#10131a] border border-[#252b3b]">
+          <button type="button" id="presetGithubBtn"
+                  class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition bg-[#ff2e7e] text-white">
+            GitHub FHRadio
+          </button>
+          <button type="button" id="presetCustomBtn"
+                  class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition text-[#8c96a8] hover:text-white">
+            Własne ustawienia
+          </button>
+        </div>
+
+        <div id="githubPresetBox" class="rounded-xl bg-[#10131a] border border-[#252b3b] p-3 text-xs text-slate-300 leading-relaxed">
+          Profil <span class="font-bold text-[#00d4ff]">GitHub FHRadio</span>: d&#380;ingiel (<span class="font-mono-tech text-white">S</span>) przed piosenk&#261;, DJ (<span class="font-mono-tech text-white">D</span>) z &#347;ciszaniem muzyki (ducking), rzadsze powt&oacute;rki utwor&oacute;w oraz losowy wyb&oacute;r klip&oacute;w.
+        </div>
+
+        <div id="customPresetBox" class="hidden flex-col gap-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1.5">
+              <label for="trackOrderSelect" class="text-xs font-semibold text-slate-200">Kolejność utworów</label>
+              <select id="trackOrderSelect"
+                      class="w-full rounded-xl bg-[#10131a] border border-[#252b3b] px-3 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#00d4ff]">
+                <option value="shuffle">Losowo (rzadkie powt&oacute;rki)</option>
+                <option value="sequential">Po kolei (alfabetycznie)</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="loopPresetSelect" class="text-xs font-semibold text-slate-200">Wzorzec pętli (T/S/D)</label>
+              <select id="loopPresetSelect"
+                      class="w-full rounded-xl bg-[#10131a] border border-[#252b3b] px-3 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#00d4ff]">
+                <option value="T,S,T,D">Zbalansowany (T, S, T, D)</option>
+                <option value="T,T,S,T,T,D">Więcej muzyki (T, T, S, T, T, D)</option>
+                <option value="T,D,T,S">Częsty DJ (T, D, T, S)</option>
+                <option value="T,T,T,D">Rzadki DJ (T, T, T, D)</option>
+                <option value="custom">Własny ciąg tokenów</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="customTokensInput" class="font-semibold text-slate-200">Własny wzorzec (T, S, D)</label>
+              <span id="customTokensPreview" class="font-mono-tech font-bold text-[#00d4ff]">T &rarr; S &rarr; T &rarr; D</span>
+            </div>
+            <input type="text" id="customTokensInput" placeholder="np. T, T, D, T, S"
+                   class="w-full rounded-xl bg-[#10131a] border border-[#252b3b] px-3 py-2.5 text-xs sm:text-sm font-mono-tech text-white focus:outline-none focus:border-[#ff2e7e]" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-[#10131a] border border-[#252b3b] p-3 flex flex-col gap-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span>Szansa na DJ</span>
+                <span id="djChanceLabel" class="text-[#ff2e7e] font-bold">85%</span>
+              </div>
+              <input type="range" id="djChanceSlider" min="0" max="100" step="5" value="85" class="radio-slider w-full h-2 cursor-pointer" />
+            </div>
+
+            <div class="rounded-xl bg-[#10131a] border border-[#252b3b] p-3 flex flex-col gap-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span>Szansa na Dżingiel</span>
+                <span id="stingerChanceLabel" class="text-[#00d4ff] font-bold">75%</span>
+              </div>
+              <input type="range" id="stingerChanceSlider" min="0" max="100" step="5" value="75" class="radio-slider w-full h-2 cursor-pointer" />
+            </div>
+
+            <div class="rounded-xl bg-[#10131a] border border-[#252b3b] p-3 flex flex-col gap-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span>Przerwa między głosem</span>
+                <span id="cooldownLabel" class="text-[#ffb830] font-bold">1 utwór</span>
+              </div>
+              <input type="range" id="cooldownSlider" min="0" max="6" step="1" value="1" class="radio-slider w-full h-2 cursor-pointer" />
+            </div>
+
+            <div class="rounded-xl bg-[#10131a] border border-[#252b3b] p-3 flex flex-col gap-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span>Głośność muzyki pod głosem</span>
+                <span id="duckingLabel" class="text-emerald-300 font-bold">22%</span>
+              </div>
+              <input type="range" id="duckingSlider" min="0" max="80" step="2" value="22" class="radio-slider w-full h-2 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Logotypy stacji (URL / plik graficzny / fallback) -->
+      <div class="flex flex-col gap-3 rounded-2xl bg-[#0b0d12] border border-[#252b3b] p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#ffb830]">3. Logotypy stacji</span>
+          <span class="text-[11px] text-[#8c96a8]">Automatyczny fallback gdy brak sieci</span>
+        </div>
+        <p class="text-xs text-[#8c96a8] leading-relaxed">
+          Logotypy 9 stacji są przypisane automatycznie, a w razie blokady zewnętrznego hosta lub braku sieci wyświetli się nazwa stacji, albo możesz wkleić własny link / wgrać obrazek.
+        </p>
+
+        <div id="stationLogosManager" class="flex flex-col gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_SETTINGS_KEY = "fh6_radio_settings_v2";
+    const STORAGE_LOGOS_KEY = "fh6_radio_station_logos_v2";
+    const STORAGE_LAST_STATION_KEY = "fh6_radio_last_station_v1";
+    const STORAGE_TITLES_KEY = "fh6_radio_titles_cache_v1";
+
+    const AUDIO_EXT_REGEX = /\.(wav|mp3|m4a|ogg|aac|flac)$/i;
+    const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|svg)$/i;
+
+    const DEFAULT_STATION_LOGOS = {
+      "Gacha City Radio": "https://static.wikia.nocookie.net/forzamotorsport/images/0/0c/FH6_RadioStations_GachaCityRadio.png/revision/latest?cb=20260528002842",
+      "Horizon Bass Arena": "https://static.wikia.nocookie.net/forzamotorsport/images/2/24/FH6_RadioStations_HorizonBassArena.png/revision/latest?cb=20260528002843",
+      "Horizon Block Party": "https://static.wikia.nocookie.net/forzamotorsport/images/2/2b/FH6_RadioStations_HorizonBlockParty.png/revision/latest?cb=20260528002844",
+      "Horizon Opus": "https://static.wikia.nocookie.net/forzamotorsport/images/9/96/FH6_RadioStations_HorizonOpus.png/revision/latest?cb=20260528002845",
+      "Horizon Pulse": "https://static.wikia.nocookie.net/forzamotorsport/images/2/2d/FH6_RadioStations_HorizonPulse.png/revision/latest?cb=20260528002846",
+      "Horizon Wave": "https://static.wikia.nocookie.net/forzamotorsport/images/8/81/FH6_RadioStations_HorizonWave.png/revision/latest?cb=20260528002847",
+      "Horizon XS": "https://static.wikia.nocookie.net/forzamotorsport/images/9/93/FH6_RadioStations_HorizonXS.png/revision/latest?cb=20260528002840",
+      "Hospital Records": "https://static.wikia.nocookie.net/forzamotorsport/images/5/58/FH6_RadioStations_HospitalRecords.png/revision/latest?cb=20260528002841",
+      "Sub Pop Records": "https://static.wikia.nocookie.net/forzamotorsport/images/d/d1/FH6_RadioStations_SubPopRecords.png/revision/latest?cb=20260528002842"
+    };
+
+    const KNOWN_STATIONS = Object.keys(DEFAULT_STATION_LOGOS);
+
+    const GITHUB_DEFAULTS = {
+      mode: "github",
+      order: "shuffle",
+      loopPreset: "T,S,T,D",
+      customTokens: "T, S, T, D",
+      djProbability: 85,
+      stingerProbability: 75,
+      cooldownTracks: 1,
+      duckingPercent: 22
+    };
+
+    function clampNumber(val, min, max, fallback) {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+    }
+
+    function loadSavedSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
+        if (!raw) return { ...GITHUB_DEFAULTS };
+        const parsed = JSON.parse(raw);
+        return {
+          ...GITHUB_DEFAULTS,
+          ...parsed,
+          djProbability: clampNumber(parsed.djProbability, 0, 100, GITHUB_DEFAULTS.djProbability),
+          stingerProbability: clampNumber(parsed.stingerProbability, 0, 100, GITHUB_DEFAULTS.stingerProbability),
+          cooldownTracks: clampNumber(parsed.cooldownTracks, 0, 6, GITHUB_DEFAULTS.cooldownTracks),
+          duckingPercent: clampNumber(parsed.duckingPercent, 0, 80, GITHUB_DEFAULTS.duckingPercent)
+        };
+      } catch {
+        return { ...GITHUB_DEFAULTS };
+      }
+    }
+
+    function persistSettings() {
+      try {
+        localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(state.settings));
+      } catch {}
+    }
+
+    function loadSavedLogos() {
+      try {
+        const raw = localStorage.getItem(STORAGE_LOGOS_KEY);
+        const custom = raw ? JSON.parse(raw) : {};
+        return { ...DEFAULT_STATION_LOGOS, ...custom };
+      } catch {
+        return { ...DEFAULT_STATION_LOGOS };
+      }
+    }
+
+    function persistLogos() {
+      try {
+        const toSave = {};
+        Object.entries(state.stationLogos).forEach(([k, v]) => {
+          if (typeof v === "string" && !v.startsWith("data:") && !v.startsWith("blob:")) {
+            toSave[k] = v;
+          }
+        });
+        localStorage.setItem(STORAGE_LOGOS_KEY, JSON.stringify(toSave));
+      } catch {}
+    }
+
+    function loadLastStation() {
+      try {
+        const saved = localStorage.getItem(STORAGE_LAST_STATION_KEY);
+        return saved && KNOWN_STATIONS.includes(saved) ? saved : KNOWN_STATIONS[0];
+      } catch {
+        return KNOWN_STATIONS[0];
+      }
+    }
+
+    function persistLastStation(name) {
+      try {
+        if (name) localStorage.setItem(STORAGE_LAST_STATION_KEY, name);
+      } catch {}
+    }
+
+    function loadCachedTitles() {
+      try {
+        const raw = localStorage.getItem(STORAGE_TITLES_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function persistCachedTitles(mapObj) {
+      try {
+        localStorage.setItem(STORAGE_TITLES_KEY, JSON.stringify(mapObj));
+      } catch {}
+    }
+
+    const cachedTitles = loadCachedTitles();
+
+    const state = {
+      settings: loadSavedSettings(),
+      stationLogos: loadSavedLogos(),
+      stations: {},
+      xmlMap: {},
+      titlesMap: cachedTitles || {},
+      hasTitlesJson: Boolean(cachedTitles && Object.keys(cachedTitles).length > 0),
+      currentStation: loadLastStation(),
+      currentTrack: null,
+      isPlaying: false,
+      isVoicePlaying: false,
+      pendingTrackForStinger: false,
+      patternStep: 0,
+      tracksSinceVoice: 99
+    };
+
+    const musicAudio = new Audio();
+    const voiceAudio = new Audio();
+    musicAudio.preload = "auto";
+    voiceAudio.preload = "auto";
+
+    const toastBanner = document.getElementById("toastBanner");
+    const headerSubtitle = document.getElementById("headerSubtitle");
+    const fileSummaryBadge = document.getElementById("fileSummaryBadge");
+    const openMenuBtn = document.getElementById("openMenuBtn");
+    const closeMenuBtn = document.getElementById("closeMenuBtn");
+    const settingsModal = document.getElementById("settingsModal");
+
+    const folderPicker = document.getElementById("folderPicker");
+    const multiFilePicker = document.getElementById("multiFilePicker");
+    const titlesStatusBadge = document.getElementById("titlesStatusBadge");
+
+    const presetGithubBtn = document.getElementById("presetGithubBtn");
+    const presetCustomBtn = document.getElementById("presetCustomBtn");
+    const githubPresetBox = document.getElementById("githubPresetBox");
+    const customPresetBox = document.getElementById("customPresetBox");
+    const resetDefaultsBtn = document.getElementById("resetDefaultsBtn");
+
+    const trackOrderSelect = document.getElementById("trackOrderSelect");
+    const loopPresetSelect = document.getElementById("loopPresetSelect");
+    const customTokensInput = document.getElementById("customTokensInput");
+    const customTokensPreview = document.getElementById("customTokensPreview");
+    const djChanceSlider = document.getElementById("djChanceSlider");
+    const djChanceLabel = document.getElementById("djChanceLabel");
+    const stingerChanceSlider = document.getElementById("stingerChanceSlider");
+    const stingerChanceLabel = document.getElementById("stingerChanceLabel");
+    const cooldownSlider = document.getElementById("cooldownSlider");
+    const cooldownLabel = document.getElementById("cooldownLabel");
+    const duckingSlider = document.getElementById("duckingSlider");
+    const duckingLabel = document.getElementById("duckingLabel");
+
+    const stationLogosManager = document.getElementById("stationLogosManager");
+    const stationsCarousel = document.getElementById("stationsCarousel");
+    const scrollLeftBtn = document.getElementById("scrollLeftBtn");
+    const scrollRightBtn = document.getElementById("scrollRightBtn");
+
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const patternStepInfo = document.getElementById("patternStepInfo");
+    const heroStationLogo = document.getElementById("heroStationLogo");
+    const heroLogoFallback = document.getElementById("heroLogoFallback");
+    const heroFallbackTitle = document.getElementById("heroFallbackTitle");
+    const trackTitleDisplay = document.getElementById("trackTitleDisplay");
+    const trackArtistDisplay = document.getElementById("trackArtistDisplay");
+    const progressFill = document.getElementById("progressFill");
+    const currentTimeLabel = document.getElementById("currentTimeLabel");
+    const durationLabel = document.getElementById("durationLabel");
+    const djTriggerBtn = document.getElementById("djTriggerBtn");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const nextTrackBtn = document.getElementById("nextTrackBtn");
+
+    let toastTimeout = null;
+
+    function showToast(msg, variant = "info") {
+      toastBanner.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-28px)] max-w-xl rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium border shadow-2xl block";
+      if (variant === "warn") {
+        toastBanner.classList.add("bg-amber-950/95", "border-amber-500/45", "text-amber-200");
+      } else if (variant === "success") {
+        toastBanner.classList.add("bg-emerald-950/95", "border-emerald-500/45", "text-emerald-200");
+      } else {
+        toastBanner.classList.add("bg-slate-900/95", "border-cyan-500/40", "text-cyan-100");
+      }
+      toastBanner.textContent = msg;
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.add("hidden");
+      }, 4500);
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "00:00";
+      const total = Math.floor(sec);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function normalizeKey(str) {
+      return String(str || "")
+        .toLowerCase()
+        .replace(AUDIO_EXT_REGEX, "")
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function cleanFallbackTrackName(filename, stationName = "") {
+      const base = String(filename || "")
+        .replace(AUDIO_EXT_REGEX, "")
+        .replace(/^\d+[\s._-]+/, "")
+        .replace(/_/g, " ")
+        .trim();
+
+      const genericMatch = base.match(/^(?:sound|track|audio|clip)[\s_-]*(\d+)$/i);
+      if (genericMatch) {
+        const num = genericMatch[1].padStart(2, "0");
+        return stationName ? `${stationName} \u2022 Utwór #${num}` : `Utwór #${num}`;
+      }
+      return base || "Nieznany utwór";
+    }
+
+    function splitArtistAndTitle(rawLabel, fallbackArtist = "") {
+      const text = String(rawLabel || "").trim();
+      const sepIndex = text.indexOf(" - ");
+      if (sepIndex > 0) {
+        return {
+          artist: text.slice(0, sepIndex).trim(),
+          title: text.slice(sepIndex + 3).trim()
+        };
+      }
+      return {
+        artist: fallbackArtist || "",
+        title: text || "Nieznany utwór"
+      };
+    }
+
+    function resolveTrackParts(item, stationName) {
+      if (!item) {
+        return {
+          title: "Wczytaj stacje z menu \u22ee",
+          artist: "Otwórz menu \u22ee, aby wskaza\u0107 foldery track, dj, stinger oraz titles.json"
+        };
+      }
+
+      const stationMap = state.titlesMap?.[stationName];
+      const relNoExt = String(item.relInsideTrack || item.rawName || "")
+        .replace(/\\/g, "/")
+        .replace(/\.[^/.]+$/, "");
+      const baseNoExt = item.rawName.replace(AUDIO_EXT_REGEX, "");
+
+      const fromStation =
+        stationMap?.[relNoExt] ||
+        stationMap?.[item.rawName] ||
+        stationMap?.[baseNoExt] ||
+        stationMap?.[item.norm];
+
+      const fromFlat =
+        state.titlesMap?.[item.rawName] ||
+        state.titlesMap?.[baseNoExt] ||
+        state.titlesMap?.[item.norm];
+
+      const titlesVal = fromStation || fromFlat;
+      if (typeof titlesVal === "string" && titlesVal.trim()) {
+        return splitArtistAndTitle(titlesVal, stationName);
+      }
+
+      const xmlEntry = state.xmlMap[item.norm];
+      if (xmlEntry && xmlEntry.title) {
+        return {
+          title: xmlEntry.title,
+          artist: xmlEntry.artist || stationName
+        };
+      }
+
+      return {
+        title: cleanFallbackTrackName(item.rawName, stationName),
+        artist: stationName
+      };
+    }
+
+    function updateHeroLogo(stationName) {
+      const name = stationName || state.currentStation || KNOWN_STATIONS[0];
+      heroFallbackTitle.textContent = name;
+      const url = state.stationLogos[name] || DEFAULT_STATION_LOGOS[name] || "";
+
+      if (!url) {
+        heroStationLogo.classList.add("hidden");
+        heroLogoFallback.classList.remove("hidden");
+        return;
+      }
+
+      heroStationLogo.onload = () => {
+        heroStationLogo.classList.remove("hidden");
+        heroLogoFallback.classList.add("hidden");
+      };
+      heroStationLogo.onerror = () => {
+        heroStationLogo.classList.add("hidden");
+        heroLogoFallback.classList.remove("hidden");
+      };
+      heroStationLogo.src = url;
+    }
+
+    function getActiveConfig() {
+      return state.settings.mode === "github"
+        ? { ...GITHUB_DEFAULTS, mode: "github" }
+        : { ...state.settings };
+    }
+
+    function parseLoopTokens(cfg) {
+      const source = cfg.loopPreset === "custom" ? cfg.customTokens : cfg.loopPreset;
+      const tokens = String(source || "")
+        .toUpperCase()
+        .split(/[^TSD]+/)
+        .filter(t => t === "T" || t === "S" || t === "D");
+      return tokens.length ? tokens : ["T", "S", "T", "D"];
+    }
+
+    function syncSettingsUI() {
+      const isGithub = state.settings.mode === "github";
+      presetGithubBtn.className = isGithub
+        ? "py-2.5 px-3 rounded-xl text-xs font-extrabold transition bg-[#ff2e7e] text-white"
+        : "py-2.5 px-3 rounded-xl text-xs font-extrabold transition text-[#8c96a8] hover:text-white";
+      presetCustomBtn.className = !isGithub
+        ? "py-2.5 px-3 rounded-xl text-xs font-extrabold transition bg-[#00d4ff] text-slate-950"
+        : "py-2.5 px-3 rounded-xl text-xs font-extrabold transition text-[#8c96a8] hover:text-white";
+
+      githubPresetBox.classList.toggle("hidden", !isGithub);
+      customPresetBox.classList.toggle("hidden", isGithub);
+      customPresetBox.classList.toggle("flex", !isGithub);
+
+      trackOrderSelect.value = state.settings.order;
+      loopPresetSelect.value = state.settings.loopPreset;
+      customTokensInput.value = state.settings.customTokens;
+      djChanceSlider.value = String(state.settings.djProbability);
+      stingerChanceSlider.value = String(state.settings.stingerProbability);
+      cooldownSlider.value = String(state.settings.cooldownTracks);
+      duckingSlider.value = String(state.settings.duckingPercent);
+
+      djChanceLabel.textContent = `${state.settings.djProbability}%`;
+      stingerChanceLabel.textContent = `${state.settings.stingerProbability}%`;
+      cooldownLabel.textContent = state.settings.cooldownTracks === 0
+        ? "Brak przerwy"
+        : `${state.settings.cooldownTracks} ${state.settings.cooldownTracks === 1 ? "utwór" : "utwory"}`;
+      duckingLabel.textContent = `${state.settings.duckingPercent}%`;
+
+      const tokens = parseLoopTokens(getActiveConfig());
+      customTokensPreview.textContent = tokens.join(" \u2192 ");
+      patternStepInfo.textContent = `WZORZEC: ${tokens.join("\u2192")}`;
+      headerSubtitle.textContent = isGithub
+        ? "GITHUB FHRADIO \u2022 T\u2192S\u2192T\u2192D"
+        : `W\u0141ASNE \u2022 ${state.settings.order === "shuffle" ? "LOSOWO" : "PO KOLEI"}`;
+
+      applyMusicVolume();
+    }
+
+    function applyMusicVolume() {
+      const cfg = getActiveConfig();
+      const baseVol = 1;
+      const duckVol = Math.max(0, Math.min(1, cfg.duckingPercent / 100));
+      musicAudio.volume = state.isVoicePlaying ? duckVol : baseVol;
+    }
+
+    function setStatusBadge(mode, text) {
+      statusText.textContent = text;
+      if (mode === "dj") {
+        statusBadge.className = "status-badge is-dj inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border";
+      } else if (mode === "stinger") {
+        statusBadge.className = "status-badge inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-500/15 text-[#ffb830] border border-amber-400/35";
+      } else if (mode === "live") {
+        statusBadge.className = "status-badge inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/35";
+      } else {
+        statusBadge.className = "status-badge inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-cyan-500/15 text-[#00d4ff] border border-cyan-400/30";
+      }
+    }
+
+    function updateNowPlayingDisplay() {
+      const stName = state.currentStation || KNOWN_STATIONS[0];
+      updateHeroLogo(stName);
+
+      if (!state.currentTrack) {
+        const st = state.stations[stName];
+        if (st && st.tracks.length > 0) {
+          trackTitleDisplay.textContent = "Gotowe do odtwarzania";
+          trackArtistDisplay.textContent = `${stName} \u2022 ${st.tracks.length} utworów`;
+        } else {
+          trackTitleDisplay.textContent = "Wczytaj stacje z menu \u22ee";
+          trackArtistDisplay.textContent = `Wybrana stacja: ${stName}. Wska\u017c folder w menu \u22ee, aby za\u0142adowa\u0107 pliki.`;
+        }
+        return;
+      }
+
+      const parts = resolveTrackParts(state.currentTrack, stName);
+      trackTitleDisplay.textContent = parts.title;
+      trackArtistDisplay.textContent = parts.artist || stName;
+    }
+
+    function ensureStationEntry(name) {
+      if (!state.stations[name]) {
+        state.stations[name] = {
+          name,
+          tracks: [],
+          djs: [],
+          stingers: [],
+          history: [],
+          djHistory: [],
+          stingerHistory: [],
+          seqIndex: 0
+        };
+      }
+      return state.stations[name];
+    }
+
+    function parseXmlMetadata(xmlText) {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, "application/xml");
+        const samples = Array.from(doc.querySelectorAll("Sample"));
+        let count = 0;
+        samples.forEach(node => {
+          const soundName = node.getAttribute("SoundName") || "";
+          const displayName = node.getAttribute("DisplayName") || node.getAttribute("Title") || "";
+          const artist = node.getAttribute("Artist") || "";
+          const key = normalizeKey(soundName || displayName);
+          if (key && displayName) {
+            state.xmlMap[key] = { title: displayName, artist };
+            count++;
+          }
+        });
+        return count;
+      } catch {
+        return 0;
+      }
+    }
+
+    function ingestFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const xmlFiles = files.filter(f => /^radioinfo.*\.xml$/i.test(f.name) || f.name.toLowerCase().endsWith(".xml"));
+      const jsonFiles = files.filter(f => f.name.toLowerCase() === "titles.json");
+      const imageFiles = files.filter(f => IMAGE_EXT_REGEX.test(f.name));
+      const audioFiles = files.filter(f => AUDIO_EXT_REGEX.test(f.name));
+
+      const readJsonPromises = jsonFiles.map(f =>
+        f.text().then(txt => {
+          try {
+            const parsed = JSON.parse(txt);
+            if (parsed && typeof parsed === "object") {
+              state.titlesMap = { ...state.titlesMap, ...parsed };
+              state.hasTitlesJson = true;
+              persistCachedTitles(state.titlesMap);
+            }
+          } catch {}
+        }).catch(() => {})
+      );
+
+      const readXmlPromises = xmlFiles.map(f =>
+        f.text().then(txt => parseXmlMetadata(txt)).catch(() => 0)
+      );
+
+      Promise.all([...readJsonPromises, ...readXmlPromises]).then(() => {
+        imageFiles.forEach(img => {
+          const parts = (img.webkitRelativePath || img.name).split("/").filter(Boolean);
+          const matchedStation = KNOWN_STATIONS.find(s => parts.includes(s)) || parts[0] || "";
+          if (matchedStation) {
+            state.stationLogos[matchedStation] = URL.createObjectURL(img);
+          }
+        });
+
+        audioFiles.forEach(file => {
+          const rel = (file.webkitRelativePath || file.name).replace(/\\/g, "/");
+          const parts = rel.split("/").filter(Boolean);
+
+          let stationName = KNOWN_STATIONS.find(s => parts.includes(s));
+          if (!stationName) {
+            const folderIdx = parts.findIndex(p => /^(track|dj|stinger)$/i.test(p));
+            if (folderIdx > 0) {
+              stationName = parts[folderIdx - 1];
+            } else if (parts.length >= 2) {
+              stationName = parts[0];
+            } else {
+              stationName = state.currentStation || "Horizon Pulse";
+            }
+          }
+
+          const lowerParts = parts.map(p => p.toLowerCase());
+          let category = "track";
+          if (lowerParts.includes("dj")) category = "dj";
+          else if (lowerParts.includes("stinger")) category = "stinger";
+          else if (lowerParts.includes("track")) category = "track";
+
+          const trackIdx = parts.findIndex(p => p.toLowerCase() === "track");
+          const relInsideTrack = trackIdx >= 0 ? parts.slice(trackIdx + 1).join("/") : file.name;
+
+          const entry = ensureStationEntry(stationName);
+          const item = {
+            rawName: file.name,
+            relInsideTrack,
+            norm: normalizeKey(file.name),
+            url: URL.createObjectURL(file)
+          };
+
+          if (category === "dj") entry.djs.push(item);
+          else if (category === "stinger") entry.stingers.push(item);
+          else entry.tracks.push(item);
+        });
+
+        Object.values(state.stations).forEach(st => {
+          st.tracks.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+          st.djs.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+          st.stingers.sort((a, b) => a.rawName.localeCompare(b.rawName, undefined, { numeric: true }));
+        });
+
+        const totalTracks = Object.values(state.stations).reduce((acc, s) => acc + s.tracks.length, 0);
+        const totalVoice = Object.values(state.stations).reduce((acc, s) => acc + s.djs.length + s.stingers.length, 0);
+        fileSummaryBadge.textContent = `${totalTracks + totalVoice} AUDIO`;
+        fileSummaryBadge.classList.remove("hidden");
+        titlesStatusBadge.textContent = state.hasTitlesJson ? "titles.json: aktywny" : "titles.json: brak";
+
+        const stationNames = Object.keys(state.stations);
+        if (stationNames.length > 0) {
+          if (!state.stations[state.currentStation] || state.stations[state.currentStation].tracks.length === 0) {
+            state.currentStation = stationNames.find(n => state.stations[n].tracks.length > 0) || stationNames[0];
+          }
+          persistLastStation(state.currentStation);
+          renderStationsCarousel();
+          updateNowPlayingDisplay();
+          showToast(
+            `Wczytano ${stationNames.length} stacji (${totalTracks} utworów, ${totalVoice} DJ/Dżingli)` +
+            (state.hasTitlesJson ? " + titles.json" : ""),
+            "success"
+          );
+        } else if (state.hasTitlesJson) {
+          renderStationsCarousel();
+          updateNowPlayingDisplay();
+          showToast("Wczytano titles.json. Wybierz teraz pliki audio stacji.", "info");
+        }
+      });
+    }
+
+    function renderStationsCarousel() {
+      const names = Array.from(new Set([...KNOWN_STATIONS, ...Object.keys(state.stations)]));
+      stationsCarousel.innerHTML = "";
+
+      names.forEach(name => {
+        const st = state.stations[name] || { tracks: [], djs: [], stingers: [] };
+        const isActive = name === state.currentStation;
+        const logoUrl = state.stationLogos[name] || DEFAULT_STATION_LOGOS[name] || "";
+
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = `station-tile rounded-2xl bg-[#10131a] hover:bg-[#171b25] border border-[#252b3b] p-3.5 flex flex-col items-center justify-between gap-2.5 text-center transition active:scale-[0.98] ${isActive ? "is-active" : ""}`;
+
+        const logoWrap = document.createElement("div");
+        logoWrap.className = "w-full h-14 flex items-center justify-center";
+
+        const fallbackEl = document.createElement("div");
+        fallbackEl.className = "text-xs font-extrabold uppercase tracking-wider text-slate-200 px-2 py-1 rounded-lg bg-[#171b25] border border-[#252b3b]";
+        fallbackEl.textContent = name;
+
+        if (logoUrl) {
+          const img = document.createElement("img");
+          img.src = logoUrl;
+          img.alt = name;
+          img.className = "max-h-14 max-w-full w-auto h-auto object-contain";
+          img.onload = () => {
+            fallbackEl.remove();
+          };
+          img.onerror = () => {
+            img.remove();
+          };
+          logoWrap.appendChild(img);
+        }
+        logoWrap.appendChild(fallbackEl);
+
+        const labelEl = document.createElement("div");
+        labelEl.className = "text-xs sm:text-sm font-extrabold text-white truncate w-full";
+        labelEl.textContent = name;
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "text-[10px] font-mono-tech text-[#8c96a8]";
+        metaEl.textContent = `T:${st.tracks.length} \u2022 DJ:${st.djs.length} \u2022 S:${st.stingers.length}`;
+
+        tile.appendChild(logoWrap);
+        tile.appendChild(labelEl);
+        tile.appendChild(metaEl);
+
+        tile.addEventListener("click", () => {
+          selectStation(name, state.isPlaying);
+        });
+
+        stationsCarousel.appendChild(tile);
+      });
+    }
+
+    function renderStationLogosManager() {
+      const names = Array.from(new Set([...KNOWN_STATIONS, ...Object.keys(state.stations)]));
+      stationLogosManager.innerHTML = "";
+
+      names.forEach(name => {
+        const row = document.createElement("div");
+        row.className = "flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 rounded-xl bg-[#10131a] border border-[#252b3b]";
+
+        const titleSpan = document.createElement("div");
+        titleSpan.className = "text-xs font-bold text-white sm:w-40 shrink-0 truncate";
+        titleSpan.textContent = name;
+
+        const urlInput = document.createElement("input");
+        urlInput.type = "url";
+        urlInput.placeholder = "Link URL do logo PNG/JPG";
+        const currentVal = state.stationLogos[name] || "";
+        urlInput.value = currentVal.startsWith("blob:") ? "" : currentVal;
+        urlInput.className = "flex-1 rounded-lg bg-[#0b0d12] border border-[#252b3b] px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-[#ffb830]";
+        urlInput.addEventListener("change", () => {
+          const val = urlInput.value.trim();
+          state.stationLogos[name] = val || DEFAULT_STATION_LOGOS[name] || "";
+          persistLogos();
+          renderStationsCarousel();
+          if (state.currentStation === name) updateHeroLogo(name);
+        });
+
+        const fileLabel = document.createElement("label");
+        fileLabel.className = "cursor-pointer rounded-lg bg-[#171b25] hover:bg-[#222838] border border-[#252b3b] px-2.5 py-1.5 text-[11px] font-bold text-slate-200 text-center shrink-0";
+        fileLabel.textContent = "Plik";
+        const fileInp = document.createElement("input");
+        fileInp.type = "file";
+        fileInp.accept = "image/*";
+        fileInp.className = "hidden";
+        fileInp.addEventListener("change", () => {
+          const f = fileInp.files?.[0];
+          if (!f) return;
+          state.stationLogos[name] = URL.createObjectURL(f);
+          renderStationsCarousel();
+          if (state.currentStation === name) updateHeroLogo(name);
+        });
+        fileLabel.appendChild(fileInp);
+
+        row.appendChild(titleSpan);
+        row.appendChild(urlInput);
+        row.appendChild(fileLabel);
+        stationLogosManager.appendChild(row);
+      });
+    }
+
+    function pickRandomNoRepeat(list, recentList, maxRecent = 4) {
+      if (!Array.isArray(list) || !list.length) return null;
+      if (list.length === 1) return list[0];
+
+      const blocked = new Set(recentList.slice(-maxRecent));
+      const candidates = list.filter(item => !blocked.has(item));
+      const pool = candidates.length ? candidates : list;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+      recentList.push(chosen);
+      if (recentList.length > 24) recentList.shift();
+      return chosen;
+    }
+
+    function pickNextTrack(station) {
+      if (!station || !station.tracks.length) return null;
+      const cfg = getActiveConfig();
+
+      if (cfg.order === "sequential") {
+        const idx = station.seqIndex % station.tracks.length;
+        station.seqIndex = (idx + 1) % station.tracks.length;
+        return station.tracks[idx];
+      }
+
+      const historyLimit = Math.max(1, Math.min(16, Math.floor(station.tracks.length * 0.65)));
+      return pickRandomNoRepeat(station.tracks, station.history, historyLimit);
+    }
+
+    function pickDjClip(station) {
+      if (!station || !station.djs.length) return null;
+      if (state.currentTrack) {
+        const normTrack = state.currentTrack.norm;
+        const recentDjSet = new Set(station.djHistory.slice(-3));
+        const matched = station.djs.filter(
+          v => !recentDjSet.has(v) && (v.norm.includes(normTrack) || normTrack.includes(v.norm))
+        );
+        if (matched.length) {
+          const chosen = matched[Math.floor(Math.random() * matched.length)];
+          station.djHistory.push(chosen);
+          if (station.djHistory.length > 24) station.djHistory.shift();
+          return chosen;
+        }
+      }
+      return pickRandomNoRepeat(station.djs, station.djHistory, 5);
+    }
+
+    function stopVoiceDucking() {
+      state.isVoicePlaying = false;
+      applyMusicVolume();
+    }
+
+    function playDjOverlay(force = false) {
+      const station = state.stations[state.currentStation];
+      if (!station || !station.djs.length) return false;
+      const cfg = getActiveConfig();
+      if (!force && state.tracksSinceVoice < cfg.cooldownTracks) return false;
+
+      const clip = pickDjClip(station);
+      if (!clip) return false;
+
+      state.isVoicePlaying = true;
+      state.tracksSinceVoice = 0;
+      applyMusicVolume();
+
+      voiceAudio.src = clip.url;
+      setStatusBadge("dj", "DJ MÓWI");
+      voiceAudio.play().catch(() => {
+        stopVoiceDucking();
+      });
+      return true;
+    }
+
+    function startMusicTrack(station, withDjOverlay) {
+      const cfg = getActiveConfig();
+      const nextTrack = pickNextTrack(station);
+      if (!nextTrack) return;
+
+      state.currentTrack = nextTrack;
+      state.tracksSinceVoice++;
+      updateNowPlayingDisplay();
+
+      musicAudio.src = nextTrack.url;
+      state.isPlaying = true;
+      playPauseBtn.textContent = "PAUZA";
+      setStatusBadge("live", "NA ŻYWO");
+      applyMusicVolume();
+      musicAudio.play().catch(() => {});
+
+      if (withDjOverlay && state.tracksSinceVoice >= cfg.cooldownTracks && Math.random() * 100 < cfg.djProbability) {
+        setTimeout(() => {
+          if (state.isPlaying && !state.pendingTrackForStinger) {
+            playDjOverlay(false);
+          }
+        }, 650);
+      }
+    }
+
+    // Dżingiel gra PRZED piosenką, żeby jego muzyka nie nakładała się na środek utworu
+    function playStingerBeforeTrack(station, force = false) {
+      if (!station || !station.stingers.length) return false;
+      const cfg = getActiveConfig();
+      if (!force && state.tracksSinceVoice < cfg.cooldownTracks) return false;
+
+      const clip = pickRandomNoRepeat(station.stingers, station.stingerHistory, 5);
+      if (!clip) return false;
+
+      state.pendingTrackForStinger = true;
+      state.tracksSinceVoice = 0;
+      musicAudio.pause();
+      stopVoiceDucking();
+
+      voiceAudio.src = clip.url;
+      setStatusBadge("stinger", "DŻINGIEL");
+      voiceAudio.play().catch(() => {
+        state.pendingTrackForStinger = false;
+        startMusicTrack(station, false);
+      });
+      return true;
+    }
+
+    voiceAudio.addEventListener("ended", () => {
+      stopVoiceDucking();
+      const station = state.stations[state.currentStation];
+      if (state.pendingTrackForStinger && station) {
+        state.pendingTrackForStinger = false;
+        if (state.isPlaying) {
+          startMusicTrack(station, false);
+        }
+        return;
+      }
+      if (state.isPlaying) {
+        setStatusBadge("live", "NA ŻYWO");
+      }
+    });
+
+    function playNextInPattern() {
+      const station = state.stations[state.currentStation];
+      if (!station || !station.tracks.length) {
+        showToast("Brak utworów w wybranej stacji. Wczytaj folder z menu \u22ee.", "warn");
+        return;
+      }
+
+      const cfg = getActiveConfig();
+      const tokens = parseLoopTokens(cfg);
+      const token = tokens[state.patternStep % tokens.length];
+      state.patternStep = (state.patternStep + 1) % tokens.length;
+
+      state.isPlaying = true;
+      playPauseBtn.textContent = "PAUZA";
+
+      if (
+        token === "S" &&
+        station.stingers.length > 0 &&
+        state.tracksSinceVoice >= cfg.cooldownTracks &&
+        Math.random() * 100 < cfg.stingerProbability
+      ) {
+        playStingerBeforeTrack(station, false);
+        return;
+      }
+
+      startMusicTrack(station, token === "D");
+    }
+
+    function selectStation(name, autoPlay) {
+      state.currentStation = name;
+      persistLastStation(name);
+      state.currentTrack = null;
+      state.patternStep = 0;
+      state.pendingTrackForStinger = false;
+      stopVoiceDucking();
+      voiceAudio.pause();
+
+      renderStationsCarousel();
+      updateNowPlayingDisplay();
+
+      if (autoPlay) {
+        playNextInPattern();
+      } else {
+        musicAudio.pause();
+        musicAudio.removeAttribute("src");
+        state.isPlaying = false;
+        playPauseBtn.textContent = "START";
+        setStatusBadge("ready", "GOTOWY");
+        progressFill.style.width = "0%";
+        currentTimeLabel.textContent = "00:00";
+        durationLabel.textContent = "00:00";
+      }
+    }
+
+    // Próba automatycznego wczytania titles.json z tego samego katalogu (np. GitHub Pages)
+    fetch("./titles.json", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(json => {
+        if (json && typeof json === "object") {
+          state.titlesMap = { ...state.titlesMap, ...json };
+          state.hasTitlesJson = true;
+          persistCachedTitles(state.titlesMap);
+          titlesStatusBadge.textContent = "titles.json: aktywny";
+          updateNowPlayingDisplay();
+        }
+      })
+      .catch(() => {});
+
+    openMenuBtn.addEventListener("click", () => {
+      renderStationLogosManager();
+      settingsModal.classList.remove("hidden");
+    });
+
+    closeMenuBtn.addEventListener("click", () => {
+      settingsModal.classList.add("hidden");
+    });
+
+    settingsModal.addEventListener("click", e => {
+      if (e.target === settingsModal) settingsModal.classList.add("hidden");
+    });
+
+    folderPicker.addEventListener("change", e => ingestFiles(e.target.files));
+    multiFilePicker.addEventListener("change", e => ingestFiles(e.target.files));
+
+    presetGithubBtn.addEventListener("click", () => {
+      state.settings.mode = "github";
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    presetCustomBtn.addEventListener("click", () => {
+      state.settings.mode = "custom";
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    resetDefaultsBtn.addEventListener("click", () => {
+      state.settings = { ...GITHUB_DEFAULTS };
+      state.stationLogos = { ...DEFAULT_STATION_LOGOS };
+      persistSettings();
+      persistLogos();
+      syncSettingsUI();
+      renderStationsCarousel();
+      renderStationLogosManager();
+      updateHeroLogo(state.currentStation);
+      showToast("Przywrócono domyślne ustawienia i logotypy.", "success");
+    });
+
+    trackOrderSelect.addEventListener("change", () => {
+      state.settings.order = trackOrderSelect.value;
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    loopPresetSelect.addEventListener("change", () => {
+      state.settings.loopPreset = loopPresetSelect.value;
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    customTokensInput.addEventListener("input", () => {
+      state.settings.customTokens = customTokensInput.value;
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    djChanceSlider.addEventListener("input", () => {
+      state.settings.djProbability = clampNumber(djChanceSlider.value, 0, 100, 85);
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    stingerChanceSlider.addEventListener("input", () => {
+      state.settings.stingerProbability = clampNumber(stingerChanceSlider.value, 0, 100, 75);
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    cooldownSlider.addEventListener("input", () => {
+      state.settings.cooldownTracks = clampNumber(cooldownSlider.value, 0, 6, 1);
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    duckingSlider.addEventListener("input", () => {
+      state.settings.duckingPercent = clampNumber(duckingSlider.value, 0, 80, 22);
+      persistSettings();
+      syncSettingsUI();
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      if (!state.isPlaying) {
+        if (!musicAudio.src || !state.currentTrack) {
+          playNextInPattern();
+        } else {
+          state.isPlaying = true;
+          playPauseBtn.textContent = "PAUZA";
+          setStatusBadge("live", "NA ŻYWO");
+          musicAudio.play().catch(() => {});
+        }
+      } else {
+        state.isPlaying = false;
+        state.pendingTrackForStinger = false;
+        playPauseBtn.textContent = "START";
+        setStatusBadge("ready", "PAUZA");
+        musicAudio.pause();
+        voiceAudio.pause();
+        stopVoiceDucking();
+      }
+    });
+
+    nextTrackBtn.addEventListener("click", () => {
+      state.pendingTrackForStinger = false;
+      stopVoiceDucking();
+      voiceAudio.pause();
+      playNextInPattern();
+    });
+
+    djTriggerBtn.addEventListener("click", () => {
+      const triggered = playDjOverlay(true);
+      if (!triggered) {
+        showToast("Brak plików DJ w wybranej stacji.", "warn");
+      }
+    });
+
+    musicAudio.addEventListener("timeupdate", () => {
+      if (!Number.isFinite(musicAudio.duration) || musicAudio.duration <= 0) return;
+      const pct = Math.min(100, Math.max(0, (musicAudio.currentTime / musicAudio.duration) * 100));
+      progressFill.style.width = `${pct}%`;
+      currentTimeLabel.textContent = formatTime(musicAudio.currentTime);
+      durationLabel.textContent = formatTime(musicAudio.duration);
+    });
+
+    musicAudio.addEventListener("ended", () => {
+      stopVoiceDucking();
+      if (state.isPlaying) {
+        playNextInPattern();
+      }
+    });
+
+    scrollLeftBtn.addEventListener("click", () => {
+      stationsCarousel.scrollBy({ left: -240, behavior: "smooth" });
+    });
+
+    scrollRightBtn.addEventListener("click", () => {
+      stationsCarousel.scrollBy({ left: 240, behavior: "smooth" });
+    });
+
+    titlesStatusBadge.textContent = state.hasTitlesJson ? "titles.json: aktywny" : "titles.json: brak";
+    syncSettingsUI();
+    renderStationsCarousel();
+    updateNowPlayingDisplay();
+  </script>
+</body>
+</html>
